@@ -1,0 +1,285 @@
+---
+title: "Assignment 2"
+author: "Edward Yin"
+date: "2025-02-19"
+output: pdf_document
+---
+
+## **Part 1**
+
+### **(a) n=14; Dependent variable: home price**
+   **Independent variables:** square footage of home, size of yard, number of bathrooms, age of home  
+   **Issues:**
+   - **Small sample size (n=14):** Linear regression requires more than 14 samples for good correlations.
+   - **Potential multicollinearity:** Square footage, size of yard, and bathroom count are likely to be highly correlated.
+
+### **(b) n=8,450; Dependent variable: GRE score**
+   **Independent variables:** grade point average, math SAT score, verbal SAT score, total SAT score, total hours spent studying  
+   **Issues:**
+   - **Multicollinearity:** The math SAT score, verbal SAT score, and total SAT score are highly correlated. Especially since the total SAT score is just a sum of the math and verbal ones.
+   - **Causality concerns:** GPA and SAT scores may be correlated with GRE scores, but they do not necessarily cause changes in GRE scores.
+
+### **(c) n=3,033; Dependent variable: lung cancer cases per capita by county**
+   **Independent variables:** share of residents who smoke, share of residents who are over age 50, number of harmful air pollution particulates (micrograms per cubic meter), number of harmful air pollution particulates (micrograms per cubic meter) in the previous year  
+   **Issues:**
+   - **Duplicate independent variables:** Air pollution levels year to year are very similar (unless there was a natural disaster or polcy change). Leading to multicollinearity.
+   - **Time-lag effects not properly accounted for:** Lung cancer develops over many years, so recent air quality data may not reflect lung cancer rates.
+   - **Nonlinear relationships:** The relationship between smoking rates, pollution, and lung cancer may not be linear, but the model assumes it is.
+   
+## **Part 2**
+
+```{r libraries}
+library(dplyr)
+library(tidyverse)
+library(lmtest)
+library(car)
+```
+
+```{r loading data}
+df <- readxl::read_excel("weight.xlsx")
+head(df)
+```
+
+### **Basic Descriptive Statistics**
+
+```{r basic descriptive statistics}
+# Weight
+print("The average weight of participants is:")
+mean(df$rweight)
+
+# Height
+print("The average height of participants is:")
+mean(df$rheight)
+
+# Age
+print("The average age of participants is:")
+mean(df$age)
+
+# Income
+print("The average income of participants is:")
+mean(df$income)
+```
+
+### **Histograms**
+
+```{r histograms}
+# Weight
+hist(df$rweight)
+
+# Height
+hist(df$rheight)
+
+# Age
+hist(df$age)
+
+# Income
+hist(df$income)
+```
+
+### **Plots**
+
+```{r plots w each independent}
+# Height
+ggplot(df, aes(x = rheight, y = rweight)) +
+  geom_point(color = "#72f7da", alpha = 0.5, size = 2) +
+  labs(title = "Height vs Weight",
+       x = "Height (in)",
+       y = "Weight (lbs)") +
+  theme_minimal()
+
+# Age
+ggplot(df, aes(x = age, y = rweight)) +
+  geom_point(color = "#dc91fa", alpha = 0.5, size = 2) +
+  labs(title = "Age vs Weight",
+       x = "Age (yrs)",
+       y = "Weight (lbs)") +
+  theme_minimal()
+
+# Income
+ggplot(df, aes(x = income, y = rweight)) +
+  geom_point(color = "#91adfa", alpha = 0.5, size = 2) +
+  labs(title = "Income vs Weight",
+       x = "Income (k)",
+       y = "Weight (lbs)") +
+  theme_minimal()
+```
+
+### **Correlation Matrix**
+
+```{r correlation matrix}
+cor_matrix <- cor(df, use = "complete.obs")
+print(cor_matrix)
+```
+
+### **Regression Model**
+
+```{r}
+# Creating Model
+model <- lm(rweight ~ rheight + age + income, data = df)
+print(model)
+```
+
+#### **Equation**
+
+weight = -172.33370 + (5.24679 * height) + (0.01207 * age) + (-0.02772 * income)
+
+#### **Interpretation**
+
+```{r interp}
+p_values <- sapply(df[, -3], function(x) cor.test(df$rweight, x)$p.value)
+p_values
+```
+
+**Height**:
+H0: Height does not effect weight.
+  - Since the p-value between height and weight is 5.05e-85 (less than 0.05), the relationship is statistically significant.
+  - We reject the Null Hypothesis
+  - The correlation between height and weight is 5.25. Implying that someone is 5.25 lbs heavier per inch they are taller
+
+**Age**
+H0: Age does not effect weight.
+  - Since the p-value is 3.9e-1 (greater than 0.05), the relationship is not statistically significant
+  - We keep the Null Hypothesis
+  - The correlation is slightly positive, implying people get heavier as they age. However, this relationship is not significant.
+
+**Income**
+H0: Income does not effect weight.
+  - Since the p-value is 7.8e-1 (greater than 0.05), the relationship is not statistically significant
+  - We keep the Null Hypothesis
+  - The correlation is slightly negative, implying that being more rich means less weight. However, this relationship is not significant
+  
+#### **Expected Weight**
+
+```{r expected weight}
+new_data <- data.frame(rheight = 67, age = 25, income = 50)
+prediction <- predict(model, newdata = new_data)
+print(paste0("The predicted weight is ", prediction, " pounds."))
+```
+
+### **Regression Residual Histograms**
+
+#### **Histogram**
+
+```{r rr histogram}
+# Histogram of the residuals
+hist(model$residuals, 
+     main = "Histogram of Model Residuals", 
+     xlab = "Residuals", 
+     col = "skyblue", 
+     border = "white")
+```
+
+Examining the residuals allows us to determine if our model is over or underestimating and the existence of outliers.
+
+The histogram shows a unimodal distribution with a slight right skew, centered somewhat near zero. While this indicates most residuals are close to zero, the skew suggests a few larger positive residuals. This is not enough to compromise regression assumptions.
+
+#### **Plot**
+
+```{r plotting residuals}
+plot(model$fitted.values, model$residuals,
+     xlab = "Predicted Values", 
+     ylab = "Residuals",
+     main = "Residuals vs. Predicted Values")
+abline(h = 0, col = "red")
+```
+
+Examining this plot can reveal non-linearity or heteroscedasticity. As this plot has no obvious curve or funneling effect, we can assume that the regression assumptions have held up.
+
+#### **Breusch-Pagan Test**
+
+The Breusch-Pagan test is used to detect heteroscedasticity in a linear regression model, i.e., whether the variance of the residuals is constant (homoscedastic) or varies with the predictors (heteroscedastic).
+
+Null Hypothesis (H0): The residual variance is constant (homoscedasticity).
+Alternative Hypothesis (H1): The residual variance is not constant (heteroscedasticity).
+
+```{r BP Test}
+bptest(model)
+```
+
+Given the p-value is less than 0.05, we reject the null hypothesis and can assume that residual variance is not constant (heteroscedasticity)
+
+#### **IVF**
+
+The Variance Inflation Factor (VIF) is used to detect multicollinearity among the independent variables in a regression model.
+
+```{r vif calc}
+vif(model)
+```
+
+All VIF values are close to 1, suggesting there is no multicollinearity in this model.
+
+### **R and R^2**
+
+```{r R interp}
+summary(model)
+```
+
+Given that the R-squared value is 0.2502, the variables used in this model only explain roughly 25.02% of the variance in the dependent variable.
+
+The adjusted R-squared is a very similar number at 0.2485. After adjusting for multicollinearity (basically none), the model accounts for 24.85% of the variance in the dependent variable.
+
+### **F-Statistic**
+
+```{r F-stat}
+summary(model)
+qf(0.95, df1 = 3, df2 = 1343-3-1)
+```
+
+The F statistic is 149.4, with a p-value of 2.2e-16.
+
+The critical F at the 95% confidence interval is 2.611. Given that the F value far exceeds this value and the p-value is much smaller than 0.05, we can assume that the independent variables in this model are significant and explain a significant portion of the variance in the dependent variable.
+
+### **Log-Transform of Income**
+
+```{r log-transformed model}
+model2 <- lm(rweight ~ rheight + age + log(income), data = df)
+summary(model2)
+print(model2)
+```
+
+Height remains much the same with the same impact on overall weight. Interestingly each unit of log(income) has an increased impact on weight, going from -0.02772 per unit income to -1.33 per unit log(income).
+
+### **Log-Transform of Weight**
+
+```{r weight transform}
+model3 <- lm(log(rweight) ~ rheight + age + log(income), data = df)
+summary(model3)
+print(model3)
+```
+
+Height has a strong positive effect, age has a negligible (positive) effect, and income has a small but negative effect on weight.
+
+### **Quadratics?**
+
+```{r quad model}
+df$age2 <- df$age^2
+
+model3 <- lm(log(rweight) ~ rheight + age + age2 + log(income), data = df)
+summary(model3)
+print(model3)
+```
+
+#### **Equation**
+
+log(weight) = 2.99 + (0.03 * height) + (0.01 * age0) + (-0.0001 * age2) + (-0.01 * log(income))
+
+#### **Prediction**
+
+```{r prediction 2}
+new_data2 <- data.frame(rheight = 68, age = 52, age2 = 2704, income = 65)
+prediction <- predict(model3, newdata = new_data2)
+print(paste0("The predicted weight is ", exp(prediction), " pounds."))
+```
+
+The newer model should be better, as both its R-squared and adjusted R-squared are larger than the previous model. Meaning it accounts for more of the variance in the dependent variable.
+
+
+
+
+
+
+
+
+
+
+

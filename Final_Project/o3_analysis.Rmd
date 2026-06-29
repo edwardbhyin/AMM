@@ -1,0 +1,95 @@
+---
+title: "Final Project (o3)"
+author: "Edward Yin, Lucas Weston"
+date: "2025-04-24"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo    = TRUE,    # or FALSE if you don’t want to show code
+  message = FALSE,   # hide package startup messages
+  warning = FALSE    # hide warnings
+)
+```
+
+```{r libraries}
+library(dplyr)
+library(tidyverse)
+library(sf)
+library(spdep)
+library(spatialreg)
+```
+
+```{r data}
+o3 <- read_csv("o3_final.csv")
+sf::sf_use_s2(FALSE)
+o3_sf <- st_read("UHF42.geojson") %>%
+  st_make_valid() %>%
+  st_buffer(0)
+```
+
+
+```{r preprocessing o3}
+o3_prep <- o3 %>%
+  mutate(
+    Dollars_log         = log(Dollars),
+    o3_ppb_z            = as.numeric(scale(o3_ppb)),
+    Dollars_log_z       = as.numeric(scale(Dollars_log)),
+    UninsuredPercent_z  = as.numeric(scale(UninsuredPercent))
+  )
+```
+
+```{r joining spatial data}
+o3_sf <- o3_sf %>% 
+  left_join(o3_prep, by = c("GEOCODE" = "GeoID"))
+
+o3_sf_complete <- o3_sf %>%
+  filter(
+    !is.na(o3_ppb_z),
+    !is.na(Dollars_log_z),
+    !is.na(UninsuredPercent_z),
+    !is.na(O3_deaths_100k)
+  )
+```
+
+```{r upgrade o3 model (linear)}
+o3_model <- lm(O3_deaths_100k ~ o3_ppb_z + Dollars_log_z + UninsuredPercent_z, data=o3_sf)
+summary(o3_model)
+```
+
+```{r testing spatial correlation}
+nb    <- poly2nb(o3_sf_complete, queen = TRUE)
+listw <- nb2listw(nb, style = "W")
+
+moran_res <- moran.test(
+  x      = resid(o3_model),
+  listw  = listw
+)
+moran_res
+```
+
+```{r determining spatial model}
+lm.LMtests(o3_model, listw, test=c("LMerr","LMlag","RLMerr","RLMlag"))
+```
+
+```{r spatial error model}
+o3_sem_model <- errorsarlm(
+  O3_deaths_100k ~ o3_ppb_z + Dollars_log_z + UninsuredPercent_z,
+  data  = o3_sf_complete,
+  listw = listw,
+  na.action = na.exclude
+)
+
+summary(o3_sem_model)
+```
+
+```{r pseudo R-squared}
+y <- o3_sf_complete$O3_deaths_100k
+fitted_vals   <- fitted(o3_sem_model)
+pseudo_R2_cor <- cor(y, fitted_vals, use="complete.obs")^2
+pseudo_R2_cor
+```
+
+
+

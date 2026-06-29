@@ -1,0 +1,85 @@
+---
+title: "Lab2"
+author: "Edward Yin"
+date: "2025-01-30"
+output: pdf_document
+---
+
+```{r}
+# Loading libraries
+library(tidyverse)
+library(dplyr)
+```
+
+## Loading Data
+
+```{r}
+# Loading data
+df <- read.csv("CASchools.csv")
+head(df)
+```
+
+## Subsets
+
+```{r}
+# Creating subset with grades KK-08
+KK08_df <- df[df$grades == "KK-08", ]
+head(KK08_df)
+```
+
+```{r}
+# Creating subset with people > 200
+over200_df <- df[df$students > 200, ]
+head(over200_df)
+```
+
+```{r}
+# Creating a subset not including LA schools
+notLA_df <- df[df$county != "Los Angeles", ]
+head(notLA_df)
+```
+
+## Variables
+
+```{r}
+df$test_score <- rowMeans(df[, c("math", "read")], na.rm = TRUE)
+head(df)
+```
+
+```{r}
+df$stratio <- ifelse(is.na(df$students) | is.na(df$teachers), NA, df$students / df$teachers)
+head(df)
+```
+
+## Scatter Plot
+
+```{r}
+# Scatter plot of Test Scores vs Student Teacher Ratio
+ggplot(df, aes(x = stratio, y = test_score)) +
+  geom_point(color = "blue") + 
+  labs(title = "Test Scores vs Student Teacher Ratio",
+       x = "Student Teacher Ratio",
+       y = "Test Scores") +
+  theme_minimal()
+```
+
+## Correlation Coefficient
+
+```{r}
+# Finding the correlation coefficient
+c <- cor.test(df$test_score, df$stratio)
+print(c)
+```
+
+## Linear Regression
+
+```{r}
+# Creating a model
+model <- lm(test_score ~ stratio, data = df)
+summary(model)
+```
+
+```{r}
+# Generating 99% confidence interval
+confint(model, level = 0.99)
+```

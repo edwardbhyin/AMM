@@ -1,0 +1,147 @@
+---
+title: "Lab7"
+author: "Edward Yin"
+date: "2025-03-6"
+output: pdf_document
+---
+
+```{r message = FALSE}
+library(tidyverse)  
+library(dplyr)  
+library(ggplot2)  
+library(car)  
+library(broom)  
+library(MASS)  
+library(knitr)
+```
+
+## Reading Admission Data
+
+```{r Admission Data}
+df <- read_csv("admit.csv", show_col_types = FALSE)
+```
+
+## Statistical Summary
+
+```{r Stat Sum}
+str(df)
+summary(df)
+colSums(is.na(df))
+```
+The dataset contains 400 observations and 4 variables:
+- admit: 0 = not admitted, 1 = admitted
+- gre: Scores ranging from 220 to 800
+- gpa: Scores ranging from 2.26 to 4.0
+- rank: 1 is highest, and 4 is lowest
+
+No missing values are present in the dataset.
+
+## Analysis of Rank Table
+
+```{r rank table}
+rank_table <- as.data.frame(table(df$rank))
+colnames(rank_table) <- c("Institution Rank", "Student Count")
+
+kable(rank_table, caption = "Number of Students by Institution Rank")
+```
+The table shows the number of students in the dataset displayed by the rank of their undergrad institution. The majority of students come from rank 2 institutions (151 students), followed by rank 3 (121 students). Rank 4 institutions have 67 students, while rank 1 institutions have the fewest at 61 students.
+
+## Analysis of Crosstable
+
+```{r cross tab}
+admit_rank_table <- table(df$admit, df$rank)
+
+admit_rank_df <- as.data.frame(admit_rank_table)
+colnames(admit_rank_df) <- c("Admit", "Rank", "Count")
+
+admitted_students <- admit_rank_df[admit_rank_df$Admit == 1, ]
+kable(admitted_students, caption = "Number of Admitted Students by Institution Rank")
+```
+The table shows the number of admitted students categorized by the rank of their undergrad school. Among the admitted students, 33 attended a level 1 institution, 54 attended a level 2 institution, 28 attended a level 3 institution, and 12 attended a level 4 institution. This suggests that students from higher ranked schools were more likely to be admitted
+
+For the question about how many went to a level 3. To restate my findings, 28 attended a level 3 institution.
+
+## Convert rank to a factor variable for logistic regression model
+
+```{r}
+df$rank <- factor(df$rank, levels = c(1, 2, 3, 4), ordered = TRUE)
+str(df$rank)
+```
+
+##logistic regression model
+
+```{r}
+logit_model <- glm(admit ~ gre + gpa + rank, data = df, family = binomial)
+summary(logit_model)
+```
+The logistic regression results show that the gre score and gpa both have a significant positive effect on admission, meaning higher scores increase the likelihood of acceptance. The rank of the undergrad institution also plays a role, with lower ranked institutions (higher numerical values) being associated with lower admission chances. Specifically, the linear term for rank is highly significant, suggesting a strong negative impact on admission probability. However, the quadratic and cubic terms for rank are not statistically significant, indicating that the effect of rank may not be nonlinear. Key word may
+
+##95% confidence interval
+
+```{r}
+conf_intervals <- confint(logit_model)
+print(conf_intervals)
+
+```
+The confidence intervals show that gre and gpa positively influence admission chances, as their ranges do not include zero. Attending a lower ranked institution decreases admission likelihood, based on the significant negative effect of rank. However, the quadratic and cubic effects of rank are not statistically significant, meaning they likely have little impact on admission decisions.
+
+
+## odds ratio
+
+```{r}
+exp(coef(logit_model))
+```
+The odds ratio for gre is close to 1, meaning a small increase in gre has a minimal effect on admission probability. Higher gpa significantly increases the odds of admission (odds ratio ~2.23). Students from lower ranked institutions have lower odds of admission, as shown by the odds ratio for rank.L being less than 1. However, the rank.Q and rank.C terms are above 1, but their impact is not statistically significant.
+
+##merge odds ratios and CI
+
+```{r}
+odds_ratios <- exp(coef(logit_model))
+
+conf_intervals_exp <- exp(confint(logit_model))
+
+odds_table <- data.frame(
+  Variable = names(odds_ratios),
+  Odds_Ratio = odds_ratios,
+  CI_Lower = conf_intervals_exp[, 1],
+  CI_Upper = conf_intervals_exp[, 2]
+)
+
+kable(odds_table, digits = 3, caption = "Odds Ratios with 95% Confidence Intervals")
+```
+The table shows that gpa significantly increases admission odds (OR = 2.235), while gre has a minimal effect. Applicants from lower ranked institutions have lower odds of admission (rank.L OR = 0.304), meaning school rank plays a role in acceptance.
+
+##predicted probabilities for each rank
+
+```{r}
+mean_gpa <- mean(df$gpa)
+mean_gre <- mean(df$gre)
+
+predict_data <- data.frame(
+  gre = rep(mean_gre, 4),
+  gpa = rep(mean_gpa, 4),
+  rank = factor(1:4, levels = 1:4, ordered = TRUE) # Ensure rank is treated as an ordinal factor
+)
+
+predict_data$predicted_prob <- predict(logit_model, newdata = predict_data, type = "response")
+
+knitr::kable(predict_data, digits = 3, col.names = c("GRE", "GPA", "Rank", "Predicted Probability"))
+```
+The table shows the predicted probabilities of admission based on institution rank while holding gre and gpa at their mean values. Higher ranked institutions (Rank 1) have the highest admission probability (0.517), while lower aranked institutions (Rank 4) have the lowest (0.185). This suggests that attending a higher ranked institution increases the likelihood of admission.
+
+##Bonus
+
+```{r}
+mean_gre <- mean(df$gre, na.rm = TRUE)
+
+mode_rank <- as.numeric(names(sort(table(df$rank), decreasing = TRUE)[1]))
+ 
+df_bonus <- df
+df_bonus$gre <- mean_gre
+df_bonus$rank <- factor(mode_rank, levels = levels(df$rank))
+
+df_bonus$predicted_prob <- predict(logit_model, newdata = df_bonus, type = "response")
+
+head(df_bonus[, c("gre", "gpa", "rank", "predicted_prob")])
+```
+This shows the head of the table created showcasing the predicted probability for each instance.

@@ -1,0 +1,337 @@
+---
+title: "Assignment 3"
+author: "Edward Yin"
+date: "2025-03-06"
+output: pdf_document
+---
+
+I plan on using 1 slip day for this assignment.
+
+```{r message=FALSE}
+library("tidyverse")
+library("dplyr")
+library("readxl")
+library("rstatix")
+library("car")
+```
+
+# **Part 1**
+
+```{r Reading College Grad Survey}
+cgs_df <- read.csv("college_grad_survey.csv")
+```
+
+## 1. Data Examination
+
+### a. Means and Standard Deviations
+
+```{r Calculating Means and Std}
+cols <- c("SALARY", "AGE", "YRSJOB")
+
+for (col in cols) {
+  cat("The mean", col, "is", mean(cgs_df[[col]]),
+      "With a standard deviation of ", sd(cgs_df[[col]]),"\n")
+}
+```
+
+### b. Share of Respondent Totals and %s
+
+```{r Counting and Dividing}
+cols <- c("ADVDEG", "GENDERID", "NONWHT")
+
+for (col in cols) {
+  pos_ct <- cgs_df %>% filter(.data[[col]] == 1) %>% nrow()
+  tot_ct <- nrow(cgs_df)
+  cat(col,"\nThere are", pos_ct, "respondents.\nWhich makes up",
+      pos_ct/tot_ct*100, "% of all respondents.\n")
+}
+```
+
+## 2. Linear Model
+
+```{r Linear Model (Salary w/ Age and YrsJob)}
+model1 <- lm(SALARY ~ AGE + YRSJOB + GENDERID + ADVDEG + NONWHT, data = cgs_df)
+
+summary(model1)
+```
+
+## 3. Interpretation and Hypothesis Testing
+
+### Model1
+
+#### Coefficients
+
+- Intercept: The baseline expected outcome is 47,817.87 when all predictor variables are zero.
+- AGE: Each additional year of age is associated with an increase of 771.57 units in the outcome, holding all else constant.
+- YRSJOB: Every extra year on the job increases the outcome by 115.07 units, assuming other factors remain the same.
+- GENDERID: A one-unit change in the gender indicator (based on its coding) corresponds to a decrease of 14,929.11 units in the outcome.
+- ADVDEG: Holding other variables constant, having an advanced degree is linked with an increase of 13,956.33 units in the outcome.
+- NONWHT: Being in the non-white category is associated with a decrease of 6,686.96 units in the outcome, all else equal.
+
+#### Hypothesis
+
+- H_0: Age, years working at a job, having an advanced degree, gender, and race have no effect on the salary of the individual.
+- H_1: Age, years working at a job, having an advanced degree, gender, and race do effect the salary of the individual.
+
+With a p-value of 2.2e-16, we reject the null hypothesis.
+
+As such, age, years working at a job, having an advanced degree, gender, and race have a statistically significant impact on their salary.
+
+
+## 4. R-squared and Adjusted R-squared (model1)
+
+### R-squared
+
+The R-squared of each model is 0.1697. This implies that the model only accounts for 16.97% of the variance in the dependent variable.
+
+### Adjusted R-squared
+
+The adjusted R-squared value of the model is 0.1696, which is very similar to the R-squared. This explains 16.96% of the variance in the dependent variable after accounting for multicollinearity.
+
+## 5. Interaction terms
+
+An interaction term is created by multiplying two predictor variables together to see if the effect of one variable changes depending on the level of the other variable. You include an interaction term in your model when you suspect that the relationship between one predictor and the outcome isn’t the same at all values of another predictor.
+
+## 6. Linear Model (With Interaction Term)
+
+```{r Linear Model (Interaction Term)}
+model2 <- lm(SALARY ~ AGE + YRSJOB + ADVDEG + GENDERID * NONWHT, data = cgs_df)
+
+summary(model2)
+```
+
+## 7. Equation
+
+SALARY = 48069.30 + 771.92×AGE + 113.98×YRSJOB + 13959.74×ADVDEG - 15607.15×GENDERID - 8128.60×NONWHT + 3055.30×(GENDERID×NONWHT)
+
+## 8. R-squared and Adjusted (model2)
+
+The R-squared value increased slightly to 0.17, thus accounting for 17% of the variance in the dependent variable. The adjusted R-squared value followed a similar trend, going up to 0.1699, therefore accounting for 16.99% of the variance in the dependent variable after adjusting for multicollinearity.
+
+## 9. Evidence of Interaction?
+
+Yes, as the p-value of the interaction term is a small number (6.54e-06), suggesting that the effect of gender identity on salary differs depending on whether or not the individual is non-white.
+
+## 10. Value of the Interaction Term
+
+```{r Anova of model1 and model2}
+anova(model1,model2)
+```
+
+Given a p-value of 6.535e-06, the interaction term in model2 significantly improves model fit. As such, including the interaction term is necessary. 
+
+## 11. Salary Estimate for Person
+
+```{r Estimate 1A}
+new_values <- data.frame(AGE = 40, YRSJOB = 5, ADVDEG = 0, GENDERID = 1, NONWHT = 0)
+predicted_sal <- predict(model2, newdata = new_values)
+
+cat("A 40-year-old white female without an advanced degree
+    who has been at their current job for 5 years
+    will have a salary of", predicted_sal, "dollars.")
+```
+
+```{r Estimate 1B}
+new_values <- data.frame(AGE = 40, YRSJOB = 5, ADVDEG = 0, GENDERID = 0, NONWHT = 0)
+predicted_sal <- predict(model2, newdata = new_values)
+
+cat("A 40-year-old white male without an advanced degree
+    who has been at their current job for 5
+    years will have a salary of", predicted_sal, "dollars.")
+```
+
+## 12. Salary Estimates Cont.
+
+```{r Estimate 2A}
+new_values <- data.frame(AGE = 40, YRSJOB = 5, ADVDEG = 0, GENDERID = 1, NONWHT = 1)
+predicted_sal <- predict(model2, newdata = new_values)
+
+cat("A 40-year-old non-white female without an advanced degree
+    who has been at their current job for 5 years
+    will have a salary of", predicted_sal, "dollars.")
+```
+
+```{R Estimate 2B}
+new_values <- data.frame(AGE = 40, YRSJOB = 5, ADVDEG = 0, GENDERID = 0, NONWHT = 1)
+predicted_sal <- predict(model2, newdata = new_values)
+
+cat("A 40-year-old non-white male without an advanced degree
+    who has been at their current job for 5 years
+    will have a salary of", predicted_sal, "dollars.")
+```
+
+## 13. Additional Characteristics
+
+Some additional characteristics I would include are a person's likability and skill level. As I believe these directly effect one's ability to perform their job and to move up in the corporate ladder.
+
+# **Part 2**
+
+```{r Reading euro}
+euro_df <- read.csv("euro.csv")
+```
+
+## 1. Data Examination
+
+### a & b Kstot and Age Info
+
+```{r Mean and Missing (Kstot)}
+cols <- c("kstot", "age")
+for (col in cols) {
+  cat("The mean of", col, "is", mean(euro_df[[col]], na.rm = TRUE),
+      "with", sum(is.na(euro_df[[col]])), "missing values.\n")
+}
+```
+
+### c. Male Info
+
+```{r Male info}
+cat("There are", euro_df %>% filter(.data[["male"]] == 1) %>% nrow(),
+    "men, with", sum(is.na(euro_df$male)), "missing values.")
+```
+
+### d. Country Info
+
+```{r Country info}
+val_counts <- table(euro_df$country)
+cat("Repsondents by Country:\nSlovakia:", val_counts[1],"\nBelgium:",
+    val_counts[2], "\nSpain:", val_counts[3],
+    "\nWith", sum(is.na(euro_df$country)), "missing values.")
+```
+
+## 2. Constructing Model
+
+```{r Euro Model}
+euro_model <- lm(kstot ~ country + age + male, data = euro_df)
+```
+
+## 3. Running Model
+
+```{r Running Euro Model}
+summary(euro_model)
+```
+
+## 4. Written Regression Equation
+
+kstot = 11.18 - 0.63xcountry - 0.03xage + 0.6xmale
+
+## 5. Interpretation of Model Coefficients
+
+- Intercept: When country, age, and male are at zero, the predicted outcome is 11.180756.
+- country: A one-unit increase in the country variable is associated with a decrease of 0.627341 units in the outcome, holding other factors constant.
+- age: Each additional unit (e.g., one year) increase in age corresponds to a 0.033829 unit decrease in the outcome, assuming other variables remain unchanged.
+- male: Being male (if coded as 1 versus 0) is linked with an increase of 0.598865 units in the outcome, all else equal.
+
+## 6. Model Fit
+
+From the R-squared and adjusted R-squared values, we can conclude that the model only accounts for roughly 9% of the variance in score. While the model does not account for much of the variance, what variance it does count for is statistically significant as the p-value is near zero at 2.2e-16
+
+```{r Diagnostic Plots}
+par(mfrow = c(2, 2))
+plot(euro_model)
+```
+
+While these are mostly acceptable, the scale-location graph pattern raises a few questions. However this may be due to the non-continuous nature of the country variable.
+
+# **Part 3**
+
+## ANOVA Question
+
+This idea explores whether League of Legends rank differs across different age groups. The plan is to use a dataset that includes a continuous measure of rank, like Match Making Rating (MMR), and group players into categories such as 18–29, 30–49, and 50+. A one-way ANOVA would help test whether the average rank is the same across these age groups. The null hypothesis assumes that all age groups have the same mean rank, while the alternative hypothesis suggests that at least one group differs. This would be an interesting way to see if age has any noticeable impact on competitive performance in League of Legends.
+
+## MANOVA Question
+
+This idea explores whether League of Legends performance varies by age group using multiple performance metrics. Instead of analyzing only rank (such as Match Making Rating or MMR), this approach also considers win rate as a second measure of competitive performance. A MANOVA (Multivariate Analysis of Variance) would be used to test whether the combination of MMR and win rate differs across age groups, such as 18–29, 30–49, and 50+. The null hypothesis assumes that the mean values of both MMR and win rate are the same across all age groups, while the alternative hypothesis suggests that at least one group differs. This method provides a broader look at how age may influence not just ranking, but overall competitive success in League of Legends.
+
+# **Part 4**
+
+```{r Loading Vehicles}
+vehicle_df <- read_xlsx("vehicles.xlsx")
+```
+
+## 1. Histograms
+
+```{r co2 hist}
+hist(vehicle_df$co2emissions)
+```
+
+Vehicle co2 emissions are mostly normal, with the center being somewhere between 210 and 250. However there is a slight skew to the right (possibly there are large trucks?).
+
+```{r highwayfuel}
+hist(vehicle_df$fuelusehwy)
+```
+
+Vehicle fuel use on highways is very low, with the median being somewhere between 6-10 miles per gallon. However there is a very large right skew (possibly due to EVs and Hybrids?).
+
+## 2. Cylinder Info
+
+```{r Cyl counts}
+cyl_counts <- table(vehicle_df$cylinders)
+tot <- length(vehicle_df$cylinders)
+
+cat("Cylinder Counts / % of Total:\n4 Cylinders:",
+    cyl_counts[1], "/", cyl_counts[1]/tot*100, "%",
+    "\n6 Cylinders:", cyl_counts[2], "/", cyl_counts[2]/tot*100, "%",
+    "\n8 Cylinders:", cyl_counts[3], "/", cyl_counts[3]/tot*100, "%")
+```
+
+## 3. MANOVA Assumptions / Concerns
+
+Independence of Observations:
+Each observation must be independent of the others. In this case, we assume independent random sampling, so this assumption is met.
+
+Multivariate Normality:
+The dependent variables should jointly follow a multivariate normal distribution within each group. Violations can affect the test’s reliability, especially with small sample sizes. Checking univariate normality and using tests like Mardia’s test for multivariate normality can help assess this.
+
+Homogeneity of Covariance Matrices:
+The covariance matrices for the dependent variables should be equal across groups. This is often evaluated using Box’s M test. Significant differences here may indicate a violation, which can impact the robustness of MANOVA, particularly if group sizes are unequal.
+
+Linearity:
+The relationships among all pairs of dependent variables should be linear. Scatterplots can help diagnose any non-linear patterns.
+
+Absence of Multicollinearity:
+While some correlation between dependent variables is expected, they should not be so highly correlated that they provide redundant information. High multicollinearity can destabilize the MANOVA estimates.
+
+Outliers:
+There should be no extreme multivariate outliers, as these can distort the results.
+
+## 4. One Way MANOVA
+
+```{r manova time}
+vehicle_manova <- manova(cbind(fuelusehwy, co2emissions) ~ cylinders, data = vehicle_df)
+summary(vehicle_manova, test = "Wilks")
+```
+
+## 5. Interpretation
+
+As the Wilks Lambda is low at 0.32, this means that only 32% of the variance in the model is not explained by the cylinder count of the vehicles (The model explains ~68% of the variance in the dependent variables). This finding is significant as the p-value is near zero (2.2e-16).
+
+# **Part 5**
+
+## 1. Standardization
+
+Standardizing variables transforms them to have a mean of zero and a standard deviation of one, ensuring they are on the same scale for comparison. For example, income (in dollars) and years of education have different units, making direct comparisons difficult. Standardizing income by subtracting the mean and dividing by the standard deviation puts it on the same scale as education. Standardized beta coefficients, which measure the relative importance of predictors, help compare effects directly. For instance, if the standardized beta for income is 0.5 and for education is 0.3, income has a stronger impact on the outcome.
+
+## 2. Z-score Question
+
+Using the Z-Score method of standardization, all standardized coefficients have a mean of **ZERO** and a standard deviation of **ONE**.
+
+```{r reading weight}
+weight_df <- read_xlsx("weight-1.xlsx")
+```
+
+## 3. Standardized Model
+
+```{r sd model}
+weight_df_scaled <- as.data.frame(scale(weight_df))
+
+weight_model <- lm(rweight ~ rheight + income, data = weight_df_scaled)
+summary(weight_model)
+```
+
+## 4. Interpretation
+
+The intercept having a e-15 at the end is effectively 0. This is expected as all variables have had their means adjusted to 0. The standardized coefficients for height and income mean that the dependent variable increases 0.504 standard deviations and decreases 0.0547 standard deviations for each increase of one standard deviation in the independent variables.
+
+## 5.
+
+According to the output, height has the strongest effect on respondent weight, as an increase of one standard deviation in height is ~ 0.5 standard deviation increase in weight. While a one standard deviation increase in income only drops the weight by ~  0.05 standard deviations.

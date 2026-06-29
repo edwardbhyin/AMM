@@ -1,0 +1,172 @@
+---
+title: "Assignment 1"
+author: "Edward Yin"
+date: "2025-02-05"
+output: pdf_document
+---
+
+# Part 1: Short Answer and Fill in the Blank
+
+1. Ordinary Least Square regression minimizes [sum of squared error/residual].
+
+2. The [correlation coefficient] is the strength of the linear association between two variables.
+
+3. The difference between the predicted Y and the observed Y is the [residual/error].
+
+4. What is the range of the correlation coefficient? What does a value of 0 signify?
+  - The range is -1:+1
+  - 0 means the two values have no linear relationship
+
+5. [Covariance] si a measure of how much two variables X and Y change together.
+
+6. What is the difference between R^2 and adjusted R^2?
+  - R^2 is how much of the variance does a model explains, adjusted R^2 also accounts for the number of independent variables and lowers the R^2 to avoid over fitting.
+
+7. TRUE/FALSE: A correlation coefficient of zero implies there is no relationship between variables.
+  - False
+
+8. What does B0 refer to in a linear regression model? Explain what it signifies.
+  - B0 is the intercept in a linear regression model.
+  - It signifies the value when the independent variable = 0
+
+9. Linear Regression Question:
+  - Linear regression is a statistical method used to model the relationship between a dependent variable and one or more independent variables by fitting a straight line to the data. It is used to predict outcomes and understand the strength and direction of relationships between variables. A research question for which simple linear regression would be appropriate is: "How much do restaurant reviews affect customer likelihood to eat there?" In this case, the independent variable (X) would be the average rating of a restaurant (e.g., on a 1–5 scale), and the dependent variable (Y) would be the percentage of customers who choose to dine there. By analyzing this relationship, we could determine whether higher reviews lead to a greater likelihood of customer visits and quantify the impact of ratings on customer behavior.
+
+# Part 2: Data Analysis in R
+
+## Libraries
+
+```{r}
+library(tidyverse)
+library(dplyr)
+```
+
+## 1. Reading Data
+
+```{r}
+blood_presssure_df <- read.csv("blood_pressure.csv")
+dim(blood_presssure_df)
+```
+
+## 2. Filtering for Males
+
+```{r}
+male_df <- filter(blood_presssure_df, sex == 1)
+dim(male_df)
+```
+
+## 3. KPa to mmHg
+
+```{r}
+male_df$systolic_mmHg <- male_df$systolic_kpa / 0.13332
+head(male_df)
+```
+
+## 4. Mean and Standard Deviation of Age and Systolic mmHg
+
+```{r}
+sprintf("The mean age is %f, with a standard deviation of %f", mean(male_df$age), sd(male_df$age))
+sprintf("The mean blood pressure in mmHg is %f, with a standard deviation of %f", mean(male_df$systolic_mmHg), sd(male_df$systolic_mmHg))
+```
+
+## 5. Histograms for Age and Systolic Blood Pressure (mmHg)
+
+```{r}
+hist(male_df$age)
+hist(male_df$systolic_mmHg)
+```
+
+### Age Histogram
+
+The shape of the age histogram is normal. This shape implies that the data has a relatively even spread, with all measures of central tendency being viable.
+
+### Blood Pressure Histogram
+
+This histogram is skewed to the left, with the majority of people having a blood pressure around the 123 mmHg mark. Based on this histogram, we can see that there are a few outliers above 150 mmHg.
+
+## 6. Box Plots
+
+```{r}
+male_df$age_cat <- cut(male_df$age,
+                       breaks = c(20, 30, 40, 50, 60, 70, 80, 90),
+                       right = FALSE,
+                       labels = c("20-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80-89"))
+
+boxplot(systolic_mmHg ~ age_cat, data = male_df,
+        main = "Blood Pressure Data",
+        xlab = "mmHg",      
+        ylab = "Age Group",  
+        horizontal = TRUE)
+
+```
+
+### Outliers
+
+There are quite a few outliers in each age bracket. Notably almost all outliers are above the mean blood pressure for each age group, indicating that high blood pressure is a more common issue than low blood pressure.
+
+## 7. Scatter Plot
+
+```{r}
+ggplot(male_df, aes(x = age, y = systolic_mmHg)) + 
+  geom_point(color = "lightblue3", alpha = 0.6)
+```
+
+### Implications
+
+Visually, it appears as age increases, so does blood pressure. However, this looks like a weak relationship as the data becomes more spread out as age increases.
+
+## 8. Correlation Coefficient
+
+```{r}
+sprintf("The correlation coefficient between age and systolic blood pressure is %f.", cor(male_df$age, male_df$systolic_mmHg))
+```
+
+There is a slightly positive correlation between age and systolic blood pressure. As such we can assume that as someone ages, their blood pressure will increase slightly.
+
+## 9. Linear Regression Model
+
+**bp = m * a + b**
+
+bp = systolic blood pressure
+m = correlation coefficient
+a = age
+b = systolic blood pressure at 0 years of age
+
+## 10. Running the Model
+
+```{r}
+lmPressure <- lm(formula = systolic_mmHg ~ age, data = male_df)
+summary(lmPressure)
+```
+
+## 11. Equation (from model)
+
+bp = 0.38062 * age + 104.96189
+
+## 12. Interpretation of Coefficient
+
+The hypothesis can be:
+- Age has no impact on one's systolic blood pressure
+
+From this, we can examine the p-value, which is 2e-16. This p-value is less than 0.05, so we can reject the null hypothesis.
+
+## 13. Sample Patient of age 52
+
+Using the afformentioned equation of:
+- bp = 0.38062 * age + 104.96189
+
+We can plug in the known values and obtain an answer
+- bp = 0.38062 * (52) + 104.96189
+- bp = 124.75413 mmHg
+
+## 14. R^2 Interpretation
+
+The R^2 value is 0.117, which can be interpreted as age making up roughly 11.7% of the variance in the data. The adjusted R^2 value takes into account the number of independent variables in the model to account for accidental overfitting.
+
+## 15. F-statistic
+
+The large F-statistic of 571.4 implies that there is significant difference between the various age groups accounted for in the model. This agrees with our previous analysis where we reject the null hypothesis as there is significant difference in systolic blood pressure dependent on age.
+
+## 16. Limitations
+
+This model only takes into account of one parameter that could impact one's systolic blood pressure. As such, a future model may contain a few significant variables such as body fat%, frequency of exercise, etc. Which would result in a model with a greater R^2 value.
